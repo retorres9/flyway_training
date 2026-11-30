@@ -1,0 +1,50 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database-validation:
+    name: Database Validation
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+
+        env:
+          POSTGRES_DB: flyway_ci
+          POSTGRES_USER: flyway_ci
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U flyway_ci -d flyway_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify PostgreSQL connection
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U flyway_ci -d flyway_ci \
+            -c "SELECT version();"
+
+      - name: Verify database name
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U flyway_ci -d flyway_ci \
+            -c "SELECT current_database();"
