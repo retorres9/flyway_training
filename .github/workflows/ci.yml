@@ -54,3 +54,45 @@ jobs:
 
       - name: Verify Flyway version
         run: docker run --rm redgate/flyway:13.13.0 -v
+
+      - name: Run Flyway migrations
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            migrate
+
+      - name: Validate Flyway migrations
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            validate
+
+      - name: Display Flyway migration history
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            info
