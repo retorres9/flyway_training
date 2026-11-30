@@ -1,0 +1,6 @@
+@FlywayTraining.Api_HostAddress = http://localhost:5119
+
+GET {{FlywayTraining.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

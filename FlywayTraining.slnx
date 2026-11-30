@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/database/" />
+  <Project Path="FlywayTraining.Api/FlywayTraining.Api.csproj" />
+  <Project Path="FlywayTraining.Application/FlywayTraining.Application.csproj" />
+  <Project Path="FlywayTraining.Domain/FlywayTraining.Domain.csproj" />
+  <Project Path="FlywayTraining.Infrastructure/FlywayTraining.Infrastructure.csproj" />
+</Solution>
