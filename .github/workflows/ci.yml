@@ -48,3 +48,9 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" \
             psql -U flyway_ci -d flyway_ci \
             -c "SELECT current_database();"
+
+      - name: Pull Flyway Docker image
+        run: docker pull redgate/flyway:13.13.0
+
+      - name: Verify Flyway version
+        run: docker run --rm redgate/flyway:13.13.0 -v
