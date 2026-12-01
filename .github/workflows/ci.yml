@@ -1,0 +1,115 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database-validation:
+    name: Database Validation
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+
+        env:
+          POSTGRES_DB: flyway_ci
+          POSTGRES_USER: flyway_ci
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U flyway_ci -d flyway_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify PostgreSQL connection
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U flyway_ci -d flyway_ci \
+            -c "SELECT version();"
+
+      - name: Verify database name
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U flyway_ci -d flyway_ci \
+            -c "SELECT current_database();"
+
+      - name: Pull Flyway Docker image
+        run: docker pull redgate/flyway:13.13.0
+
+      - name: Verify Flyway version
+        run: docker run --rm redgate/flyway:13.13.0 -v
+
+      - name: Run Flyway migrations
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            migrate
+
+      - name: Validate Flyway migrations
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            validate
+
+      - name: Display Flyway migration history
+        run: |
+          docker run --rm \
+            --network "${{ job.services.postgres.network }}" \
+            -v "${{ github.workspace }}/database:/flyway/project:ro" \
+            redgate/flyway:13.13.0 \
+            -configFiles=/flyway/project/flyway.toml \
+            -locations=filesystem:/flyway/project/migrations \
+            -environment=ci \
+            -url=jdbc:postgresql://postgres:5432/flyway_ci \
+            -user=flyway_ci \
+            -password=ci_test_password \
+            info
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify .NET version
+        run: dotnet --version
+
+      - name: Restore NuGet packages
+        run: dotnet restore FlywayTraining.slnx
+
+      - name: Build .NET solution
+        run: |
+          dotnet build FlywayTraining.slnx \
+            --configuration Release \
+            --no-restore

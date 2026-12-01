@@ -14,3 +14,7 @@ schemas = ["public"]
 [environments.target2]
 url = "jdbc:postgresql://localhost:5432/local_flyway_legacy"
 schemas = ["public"]
+
+[environments.ci]
+url = "jdbc:postgresql://localhost:5432/flyway_ci"
+schemas = ["public"]
