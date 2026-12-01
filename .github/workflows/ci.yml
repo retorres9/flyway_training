@@ -96,3 +96,20 @@ jobs:
             -user=flyway_ci \
             -password=ci_test_password \
             info
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Verify .NET version
+        run: dotnet --version
+
+      - name: Restore NuGet packages
+        run: dotnet restore FlywayTraining.slnx
+
+      - name: Build .NET solution
+        run: |
+          dotnet build FlywayTraining.slnx \
+            --configuration Release \
+            --no-restore
