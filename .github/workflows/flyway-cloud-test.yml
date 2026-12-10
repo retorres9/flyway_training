@@ -1,0 +1,55 @@
+name: Flyway Cloud Test
+
+on:
+  push:
+    branches:
+      - feature/flyway-cloud-test
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flyway-connectivity:
+    name: Flyway Connectivity Test
+
+    runs-on: ubuntu-latest
+
+    env:
+      FLYWAY_DBCONN: ${{ secrets.CMP_FLYWAY_DBCONN_DEV1 }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate connection string
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${FLYWAY_DBCONN:-}" ]]; then
+            echo "::error::Connection secret is missing"
+            exit 1
+          fi
+
+          if [[ "$FLYWAY_DBCONN" != jdbc:postgresql://* ]]; then
+            echo "::error::Invalid JDBC connection format"
+            exit 1
+          fi
+
+          echo "Connection string format validated"
+
+      - name: Test Flyway connection
+        run: |
+          set -euo pipefail
+
+          export FLYWAY_URL="$FLYWAY_DBCONN"
+
+          docker run --rm \
+            -e FLYWAY_URL \
+            -e FLYWAY_CLEAN_DISABLED=true \
+            -e FLYWAY_BASELINE_ON_MIGRATE=false \
+            -e FLYWAY_CONNECT_RETRIES=3 \
+            -v "$PWD/database/migrations:/flyway/sql:ro" \
+            redgate/flyway:13.13.0 \
+            info
