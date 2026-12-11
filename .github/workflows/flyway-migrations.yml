@@ -1,0 +1,39 @@
+jobs:
+  resolve-target:
+    runs-on: ubuntu-latest
+
+    outputs:
+      environment: ${{ steps.target.outputs.environment }}
+      runner: ${{ steps.target.outputs.runner }}
+      secret: ${{ steps.target.outputs.secret }}
+
+    steps:
+      - name: Resolve deployment target
+        id: target
+        run: |
+          echo "environment=Development" >> "$GITHUB_OUTPUT"
+          echo "runner=ubuntu-latest" >> "$GITHUB_OUTPUT"
+          echo "secret=CMP_FLYWAY_DBCONN_DEV1" >> "$GITHUB_OUTPUT"
+
+  test-target:
+    needs: resolve-target
+
+    runs-on: ${{ needs.resolve-target.outputs.runner }}
+
+    environment: ${{ needs.resolve-target.outputs.environment }}
+
+    steps:
+      - name: Verify resolved configuration
+        env:
+          DB_CONNECTION: ${{ secrets[needs.resolve-target.outputs.secret] }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${DB_CONNECTION:-}" ]]; then
+            echo "::error::Database secret not found"
+            exit 1
+          fi
+
+          echo "Environment resolved successfully"
+          echo "Runner resolved successfully"
+          echo "Database secret retrieved successfully"
