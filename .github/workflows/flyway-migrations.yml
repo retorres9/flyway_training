@@ -6,12 +6,26 @@ on:
       - feature/test-flyway-target
 
   workflow_dispatch:
+    inputs:
+      slot:
+        description: Select deployment slot
+        required: true
+        type: choice
+        default: dev1
+        options:
+          - dev1
+          - dev2
+          - dev3
+          - dev4
+          - prod
 
 permissions:
   contents: read
 
 jobs:
+
   resolve-target:
+    name: Resolve Deployment Target
     runs-on: ubuntu-latest
 
     outputs:
@@ -20,19 +34,56 @@ jobs:
       secret: ${{ steps.target.outputs.secret }}
 
     steps:
-      - name: Resolve deployment target
+      - name: Resolve and validate deployment target
         id: target
+        env:
+          SLOT: ${{ github.event.inputs.slot || 'dev1' }}
+          SOURCE_REF: ${{ github.ref }}
         run: |
-          echo "environment=Development" >> "$GITHUB_OUTPUT"
-          echo "runner=ubuntu-latest" >> "$GITHUB_OUTPUT"
-          echo "secret=CMP_FLYWAY_DBCONN_DEV1" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+
+          case "$SLOT" in
+            dev1|dev2|dev3|dev4)
+              ENVIRONMENT="Development"
+              RUNNER='["ubuntu-latest"]'
+              SECRET="CMP_FLYWAY_DBCONN_${SLOT^^}"
+              ;;
+
+            prod)
+              if [[ "$SOURCE_REF" != "refs/heads/main" ]]; then
+                echo "::error::Production deployments are only allowed from main."
+                exit 1
+              fi
+
+              ENVIRONMENT="Production"
+              RUNNER='["ubuntu-latest"]'
+              SECRET="CMP_FLYWAY_DBCONN_PROD"
+              ;;
+
+            *)
+              echo "::error::Invalid deployment slot: $SLOT"
+              exit 1
+              ;;
+          esac
+
+          echo "environment=$ENVIRONMENT" >> "$GITHUB_OUTPUT"
+          echo "runner=$RUNNER" >> "$GITHUB_OUTPUT"
+          echo "secret=$SECRET" >> "$GITHUB_OUTPUT"
+
+          echo "Deployment target resolved successfully."
+          echo "Slot: $SLOT"
+          echo "Environment: $ENVIRONMENT"
+          echo "Runner: $RUNNER"
+          echo "Secret name: $SECRET"
 
   test-target:
+    name: Verify Resolved Configuration
     needs: resolve-target
 
-    runs-on: ${{ needs.resolve-target.outputs.runner }}
+    runs-on: ${{ fromJSON(needs.resolve-target.outputs.runner) }}
 
-    environment: ${{ needs.resolve-target.outputs.environment }}
+    environment:
+      name: ${{ needs.resolve-target.outputs.environment }}
 
     steps:
       - name: Verify resolved configuration
@@ -42,10 +93,10 @@ jobs:
           set -euo pipefail
 
           if [[ -z "${DB_CONNECTION:-}" ]]; then
-            echo "::error::Database secret not found"
+            echo "::error::Database secret was not found."
             exit 1
           fi
 
-          echo "Environment resolved successfully"
-          echo "Runner resolved successfully"
-          echo "Database secret retrieved successfully"
+          echo "Environment resolved successfully."
+          echo "Runner resolved successfully."
+          echo "Database secret retrieved successfully."
