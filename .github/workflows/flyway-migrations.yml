@@ -1,3 +1,15 @@
+name: Flyway Target Resolution Test
+
+on:
+  push:
+    branches:
+      - feature/test-flyway-target
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   resolve-target:
     runs-on: ubuntu-latest
